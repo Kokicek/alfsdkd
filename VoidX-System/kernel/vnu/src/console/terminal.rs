@@ -44,8 +44,23 @@ pub fn write_str(value: &str) {
     for byte in value.bytes() { put(byte); }
 }
 pub fn write_line(value: &str) { write_str(value); write_str("\r\n"); }
-pub fn write_u64(value: u64) { serial::write_dec(value); }
-pub fn write_str_u32(value: u32) { serial::write_dec(value as u64); }
+pub fn write_u64(mut value: u64) {
+    let mut buffer = [0u8; 20];
+    let mut position = buffer.len();
+    if value == 0 {
+        write_str("0");
+        return;
+    }
+    while value > 0 {
+        position -= 1;
+        buffer[position] = b'0' + (value % 10) as u8;
+        value /= 10;
+    }
+    if let Ok(text) = core::str::from_utf8(&buffer[position..]) {
+        write_str(text);
+    }
+}
+pub fn write_str_u32(value: u32) { write_u64(value as u64); }
 
 pub fn clear() {
     framebuffer::clear();
