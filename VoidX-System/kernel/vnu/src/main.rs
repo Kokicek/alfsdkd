@@ -230,17 +230,15 @@ pub extern "C" fn _start() -> ! {
         }
     }
 
-    console::terminal::write_line("");
-    console::terminal::write_line("Entering VNU interactive mode...");
+    // The boot dashboard is a separate full-screen stage.
+    // Clear it only after the user confirms with ENTER.
+    console::terminal::clear();
     console::shell::run();
 }
 
 // Kernel panic handler.
 #[panic_handler]
-fn panic(_info: &PanicInfo) -> ! {
-    serial_write_str("\r\nVNU PANIC\r\n");
-
-    loop {
-        core::hint::spin_loop();
-    }
+fn panic(info: &PanicInfo) -> ! {
+    serial_write_str("\r\nVNU KERNEL PANIC - CODE VNU-0001\r\n");
+    console::framebuffer::panic_screen(info);
 }
