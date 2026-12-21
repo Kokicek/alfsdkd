@@ -221,6 +221,8 @@ pub extern "C" fn _start() -> ! {
     // Present detected hardware information before entering the shell.
     console::terminal::initialize();
     system_info::print_dashboard();
+    console::terminal::write_line("");
+    console::terminal::write_line("Press ENTER to open the VNU terminal...");
 
     loop {
         if console::terminal::read_char() == b'\n' {
