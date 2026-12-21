@@ -78,7 +78,6 @@ pub fn print_dashboard() {
     term::write_line("Telemetry note: CPU temperature, utilization and GPU stats");
     term::write_line("are not exposed by the current prototype.");
     term::write_line("");
-    term::write_line("Press ENTER to open the VNU terminal...");
 }
 
 pub fn print_memory() {
