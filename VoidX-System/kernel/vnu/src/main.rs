@@ -4,6 +4,7 @@
 
 mod console;
 mod mm;
+mod system_info;
 
 pub(crate) use console::serial::{
     write_str as serial_write_str,
@@ -174,9 +175,16 @@ pub fn run_pmm_tests() {
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
     console::serial::initialize();
+    let framebuffer_ready = console::framebuffer::initialize();
+    console::terminal::initialize();
 
     serial_write_str("\r\nVoidX VNU v0.1\r\n");
     serial_write_str("Think Outside the Box\r\n");
+    serial_write_str(if framebuffer_ready {
+        "Framebuffer initialization: PASS\r\n"
+    } else {
+        "Framebuffer unavailable; serial console remains active\r\n"
+    });
     serial_write_str("Kernel entry reached.\r\n");
 
     let stack_response = unsafe {
@@ -210,9 +218,19 @@ pub extern "C" fn _start() -> ! {
 
     serial_write_str("\r\nVNU initialization finished.\r\n");
 
+    // Present detected hardware information before entering the shell.
+    console::terminal::initialize();
+    system_info::print_dashboard();
+
     loop {
-        core::hint::spin_loop();
+        if console::terminal::read_char() == b'\n' {
+            break;
+        }
     }
+
+    console::terminal::write_line("");
+    console::terminal::write_line("Entering VNU interactive mode...");
+    console::shell::run();
 }
 
 // Kernel panic handler.
