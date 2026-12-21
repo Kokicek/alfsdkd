@@ -45,7 +45,7 @@ pub fn print_dashboard() {
         term::write_line("CPU                    Unknown");
     }
 
-    term::write_str("LOGICAL PROCESSORS     ");
+    term::write_str("LOGICAL PROCESSORS/PKG ");
     term::write_str_u32(logical_processors());
     term::write_line("");
 
@@ -55,6 +55,10 @@ pub fn print_dashboard() {
     term::write_line(" MiB (Limine memory map)");
 
     let free = crate::mm::pmm::free_pages().saturating_mul(crate::mm::pmm::PAGE_SIZE);
+    let managed = crate::mm::pmm::managed_pages().saturating_mul(crate::mm::pmm::PAGE_SIZE);
+    term::write_str("PMM MANAGED MEMORY     ");
+    term::write_u64(managed / (1024 * 1024));
+    term::write_line(" MiB (4 GiB prototype cap)");
     term::write_str("PMM FREE MEMORY        ");
     term::write_u64(free / (1024 * 1024));
     term::write_line(" MiB");
@@ -88,7 +92,11 @@ pub fn print_memory() {
     term::write_str("PMM free: ");
     term::write_u64(free / (1024 * 1024));
     term::write_line(" MiB");
-    term::write_str("PMM allocated/managed: ");
-    term::write_u64(usable.saturating_sub(free) / (1024 * 1024));
-    term::write_line(" MiB (approximate; excludes non-PMM regions)");
+    let managed = crate::mm::pmm::managed_pages().saturating_mul(crate::mm::pmm::PAGE_SIZE);
+    term::write_str("PMM managed: ");
+    term::write_u64(managed / (1024 * 1024));
+    term::write_line(" MiB");
+    term::write_str("PMM allocated: ");
+    term::write_u64(managed.saturating_sub(free) / (1024 * 1024));
+    term::write_line(" MiB");
 }
