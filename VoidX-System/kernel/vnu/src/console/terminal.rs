@@ -101,3 +101,25 @@ pub fn read_line(buffer: &mut [u8]) -> usize {
 }
 
 pub fn read_char() -> u8 { keyboard::read_char() }
+
+/// Write one centered line using the current framebuffer width.
+pub fn write_centered_line(value: &str) {
+    if let Some((width, _)) = framebuffer::dimensions() {
+        let text_width = value.len().saturating_mul(CELL_WIDTH);
+        let x = width.saturating_sub(text_width) / 2;
+        unsafe { CURSOR_X = x; }
+    }
+    write_line(value);
+}
+
+/// Place a centered status line at the bottom of the framebuffer.
+pub fn write_bottom_centered_line(value: &str) {
+    if let Some((width, height)) = framebuffer::dimensions() {
+        let text_width = value.len().saturating_mul(CELL_WIDTH);
+        unsafe {
+            CURSOR_X = width.saturating_sub(text_width) / 2;
+            CURSOR_Y = height.saturating_sub(CELL_HEIGHT);
+        }
+    }
+    write_str(value);
+}
