@@ -50,8 +50,8 @@ static mut LIMINE_STACK_SIZE_REQUEST: LimineStackSizeRequest =
     };
 
 // PMM stress tests.
-fn run_pmm_tests() {
-    serial_write_str("\r\n=== VNU PMM STRESS TEST ===\r\n");
+pub fn run_pmm_tests() {
+    console::terminal::write_str("\r\n=== VNU PMM STRESS TEST ===\r\n");
 
     const TEST_COUNT: usize = 16;
     let mut pages = [0u64; TEST_COUNT];
@@ -59,7 +59,7 @@ fn run_pmm_tests() {
     let initial_free = mm::pmm::free_pages();
 
     // Test 1: allocate 16 pages.
-    serial_write_str("[1] Allocating 16 pages... ");
+    console::terminal::write_str("[1] Allocating 16 pages... ");
 
     while allocated < TEST_COUNT {
         match mm::pmm::allocate_page() {
@@ -72,10 +72,10 @@ fn run_pmm_tests() {
     }
 
     if allocated != TEST_COUNT {
-        serial_write_str("FAIL\r\n");
-        serial_write_str("Allocation stopped at: ");
-        serial_write_dec(allocated as u64);
-        serial_write_str("\r\n");
+        console::terminal::write_str("FAIL\r\n");
+        console::terminal::write_str("Allocation stopped at: ");
+        console::terminal::write_u64(allocated as u64);
+        console::terminal::write_str("\r\n");
 
         for address in pages.iter().take(allocated) {
             mm::pmm::free_page(*address);
@@ -84,10 +84,10 @@ fn run_pmm_tests() {
         return;
     }
 
-    serial_write_str("PASS\r\n");
+    console::terminal::write_str("PASS\r\n");
 
     // Test 2: verify unique addresses.
-    serial_write_str("[2] Checking unique addresses... ");
+    console::terminal::write_str("[2] Checking unique addresses... ");
 
     let mut unique = true;
 
@@ -99,10 +99,10 @@ fn run_pmm_tests() {
         }
     }
 
-    serial_write_str(if unique { "PASS\r\n" } else { "FAIL\r\n" });
+    console::terminal::write_str(if unique { "PASS\r\n" } else { "FAIL\r\n" });
 
     // Test 3: release all pages.
-    serial_write_str("[3] Releasing 16 pages... ");
+    console::terminal::write_str("[3] Releasing 16 pages... ");
 
     let mut released = true;
 
@@ -112,54 +112,54 @@ fn run_pmm_tests() {
         }
     }
 
-    serial_write_str(if released { "PASS\r\n" } else { "FAIL\r\n" });
+    console::terminal::write_str(if released { "PASS\r\n" } else { "FAIL\r\n" });
 
     // Test 4: reject double-free.
-    serial_write_str("[4] Double-free protection... ");
+    console::terminal::write_str("[4] Double-free protection... ");
 
     let double_free_rejected = !mm::pmm::free_page(pages[0]);
 
-    serial_write_str(
+    console::terminal::write_str(
         if double_free_rejected { "PASS\r\n" } else { "FAIL\r\n" }
     );
 
     // Test 5: reject address zero.
-    serial_write_str("[5] Reserved address protection... ");
+    console::terminal::write_str("[5] Reserved address protection... ");
 
     let zero_rejected = !mm::pmm::free_page(0);
 
-    serial_write_str(
+    console::terminal::write_str(
         if zero_rejected { "PASS\r\n" } else { "FAIL\r\n" }
     );
 
     // Test 6: reject bootloader-reclaimable memory.
-    serial_write_str("[6] Unmanaged memory protection... ");
+    console::terminal::write_str("[6] Unmanaged memory protection... ");
 
     let unmanaged_rejected = !mm::pmm::free_page(0x1000);
 
-    serial_write_str(
+    console::terminal::write_str(
         if unmanaged_rejected { "PASS\r\n" } else { "FAIL\r\n" }
     );
 
     // Test 7: reject unaligned addresses.
-    serial_write_str("[7] Unaligned address protection... ");
+    console::terminal::write_str("[7] Unaligned address protection... ");
 
     let unaligned_rejected = !mm::pmm::free_page(pages[1] + 1);
 
-    serial_write_str(
+    console::terminal::write_str(
         if unaligned_rejected { "PASS\r\n" } else { "FAIL\r\n" }
     );
 
     // Final accounting.
     let final_free = mm::pmm::free_pages();
 
-    serial_write_str("Initial free pages: ");
-    serial_write_dec(initial_free);
-    serial_write_str("\r\nFinal free pages: ");
-    serial_write_dec(final_free);
-    serial_write_str("\r\n");
+    console::terminal::write_str("Initial free pages: ");
+    console::terminal::write_u64(initial_free);
+    console::terminal::write_str("\r\nFinal free pages: ");
+    console::terminal::write_u64(final_free);
+    console::terminal::write_str("\r\n");
 
-    serial_write_str(
+    console::terminal::write_str(
         if initial_free == final_free {
             "Memory accounting: PASS\r\n"
         } else {
@@ -167,7 +167,7 @@ fn run_pmm_tests() {
         }
     );
 
-    serial_write_str("=== PMM STRESS TEST COMPLETE ===\r\n");
+    console::terminal::write_str("=== PMM STRESS TEST COMPLETE ===\r\n");
 }
 
 // VNU kernel entry point.
