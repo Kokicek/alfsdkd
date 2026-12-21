@@ -239,3 +239,17 @@ pub fn free_page(address: u64) -> bool {
 
     true
 }
+
+pub fn managed_pages() -> u64 {
+    unsafe {
+        if !core::ptr::addr_of!(INITIALIZED).read() {
+            return 0;
+        }
+        let managed_ptr = core::ptr::addr_of!(MANAGED).cast::<u64>();
+        let mut total = 0u64;
+        for index in 0..BITMAP_WORDS {
+            total += read_bitmap(managed_ptr as *mut u64, index).count_ones() as u64;
+        }
+        total
+    }
+}
