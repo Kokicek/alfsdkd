@@ -1,14 +1,17 @@
 use super::{framebuffer, keyboard, serial};
 
+const CELL_WIDTH: usize = 12;
+const CELL_HEIGHT: usize = 16;
+
 static mut CURSOR_X: usize = 0;
 static mut CURSOR_Y: usize = 0;
 
 fn newline() {
-    unsafe { CURSOR_X = 0; CURSOR_Y += 8; }
+    unsafe { CURSOR_X = 0; CURSOR_Y += CELL_HEIGHT; }
     if let Some((_, height)) = framebuffer::dimensions() {
-        if unsafe { CURSOR_Y + 8 > height } {
+        if unsafe { CURSOR_Y + CELL_HEIGHT > height } {
             framebuffer::scroll_one_line();
-            unsafe { CURSOR_Y = height.saturating_sub(8); }
+            unsafe { CURSOR_Y = height.saturating_sub(CELL_HEIGHT); }
         }
     }
 }
@@ -19,16 +22,16 @@ fn put(byte: u8) {
         b'\n' => newline(),
         8 => {
             let x = unsafe { CURSOR_X };
-            if x >= 8 {
-                unsafe { CURSOR_X = x - 8; }
-                framebuffer::draw_char(x - 8, unsafe { CURSOR_Y }, b' ');
+            if x >= CELL_WIDTH {
+                unsafe { CURSOR_X = x - CELL_WIDTH; }
+                framebuffer::draw_char(x - CELL_WIDTH, unsafe { CURSOR_Y }, b' ');
             }
         }
         _ => {
             if let Some((width, _)) = framebuffer::dimensions() {
-                if unsafe { CURSOR_X + 8 > width } { newline(); }
+                if unsafe { CURSOR_X + CELL_WIDTH > width } { newline(); }
                 framebuffer::draw_char(unsafe { CURSOR_X }, unsafe { CURSOR_Y }, byte);
-                unsafe { CURSOR_X += 8; }
+                unsafe { CURSOR_X += CELL_WIDTH; }
             }
         }
     }
@@ -40,7 +43,12 @@ pub fn initialize() {
 }
 
 pub fn write_str(value: &str) {
-    serial::write_str(value);
+    // The framebuffer is the user-facing console. COM1 is reserved for kernel diagnostics.
+    // Keep a serial fallback only when no framebuffer was supplied by the bootloader.
+    if framebuffer::dimensions().is_none() {
+        serial::write_str(value);
+        return;
+    }
     for byte in value.bytes() { put(byte); }
 }
 pub fn write_line(value: &str) { write_str(value); write_str("\r\n"); }
@@ -65,7 +73,6 @@ pub fn write_str_u32(value: u32) { write_u64(value as u64); }
 pub fn clear() {
     framebuffer::clear();
     unsafe { CURSOR_X = 0; CURSOR_Y = 0; }
-    serial::write_str("\r\n[VNU terminal cleared]\r\n");
 }
 
 pub fn read_line(buffer: &mut [u8]) -> usize {
@@ -76,7 +83,10 @@ pub fn read_line(buffer: &mut [u8]) -> usize {
             b'\n' => { write_str("\r\n"); return length; }
             8 => if length > 0 {
                 length -= 1;
-                write_str("\x08 \x08");
+                put(8);
+                if framebuffer::dimensions().is_none() {
+                    serial::write_str("\x08 \x08");
+                }
             },
             b'\t' => {},
             byte if (32..=126).contains(&byte) => if length < buffer.len() {
