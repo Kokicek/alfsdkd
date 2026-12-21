@@ -27,10 +27,10 @@ pub fn usable_memory_bytes() -> u64 {
 
 pub fn print_dashboard() {
     use crate::console::terminal as term;
-    term::write_line("================================================");
-    term::write_line("                 VOIDX VNU v0.1");
-    term::write_line("                THINK OUTSIDE THE BOX");
-    term::write_line("================================================");
+    term::write_centered_line("================================================");
+    term::write_centered_line("VOIDX VNU v0.1");
+    term::write_centered_line("THINK OUTSIDE THE BOX");
+    term::write_centered_line("================================================");
     term::write_line("");
     term::write_line("SYSTEM INFORMATION");
 
