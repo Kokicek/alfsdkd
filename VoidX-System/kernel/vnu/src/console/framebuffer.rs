@@ -104,7 +104,7 @@ fn pixel(fb: Framebuffer, x: usize, y: usize, value: u32) {
 
 pub fn clear() {
     let Some(fb) = (unsafe { ptr::addr_of!(ACTIVE).read() }) else { return; };
-    let black = color(fb, 8, 12, 20);
+    let black = color(fb, 0, 0, 0);
     for y in 0..fb.height {
         for x in 0..fb.width { pixel(fb, x, y, black); }
     }
@@ -112,27 +112,94 @@ pub fn clear() {
 
 pub fn draw_char(x: usize, y: usize, byte: u8) {
     let Some(fb) = (unsafe { ptr::addr_of!(ACTIVE).read() }) else { return; };
-    let fg = color(fb, 220, 230, 240);
-    let bg = color(fb, 8, 12, 20);
-    let rows = glyph(byte.to_ascii_uppercase());
-    for row in 0..8 {
-        for col in 0..8 {
-            let on = row < 7 && col < 5 && (rows[row] & (1 << (4 - col))) != 0;
-            pixel(fb, x + col, y + row, if on { fg } else { bg });
-        }
-    }
+    let fg = color(fb, 205, 215, 225);
+    let bg = color(fb, 0, 0, 0);
+    draw_glyph(fb, x, y, byte, fg, bg, 2);
 }
 
 pub fn scroll_one_line() {
     let Some(fb) = (unsafe { ptr::addr_of!(ACTIVE).read() }) else { return; };
-    if fb.height <= 8 { clear(); return; }
+    const LINE_HEIGHT: usize = 16;
+    if fb.height <= LINE_HEIGHT { clear(); return; }
     unsafe {
-        ptr::copy(fb.address.add(8 * fb.pitch), fb.address, (fb.height - 8) * fb.pitch);
+        ptr::copy(
+            fb.address.add(LINE_HEIGHT * fb.pitch),
+            fb.address,
+            (fb.height - LINE_HEIGHT) * fb.pitch,
+        );
     }
-    let bg = color(fb, 8, 12, 20);
-    for y in (fb.height - 8)..fb.height {
+    let bg = color(fb, 0, 0, 0);
+    for y in (fb.height - LINE_HEIGHT)..fb.height {
         for x in 0..fb.width { pixel(fb, x, y, bg); }
     }
+}
+
+fn draw_glyph(fb: Framebuffer, x: usize, y: usize, byte: u8, fg: u32, bg: u32, scale: usize) {
+    let rows = glyph(byte.to_ascii_uppercase());
+    for row in 0..7 {
+        for col in 0..5 {
+            let value = if (rows[row] & (1 << (4 - col))) != 0 { fg } else { bg };
+            for sy in 0..scale {
+                for sx in 0..scale {
+                    pixel(fb, x + col * scale + sx, y + row * scale + sy, value);
+                }
+            }
+        }
+    }
+}
+
+/// Display a fatal kernel error. This path does not use the normal terminal or allocator.
+pub fn panic_screen(info: &core::panic::PanicInfo<'_>) -> ! {
+    use core::fmt::Write;
+
+    let Some(fb) = (unsafe { ptr::addr_of!(ACTIVE).read() }) else {
+        loop { core::hint::spin_loop(); }
+    };
+
+    let red = color(fb, 110, 0, 0);
+    let dark_red = color(fb, 76, 0, 0);
+    let white = color(fb, 255, 255, 255);
+    for y in 0..fb.height {
+        for x in 0..fb.width { pixel(fb, x, y, red); }
+    }
+
+    struct PanicWriter { fb: Framebuffer, x: usize, y: usize, fg: u32, bg: u32 }
+    impl core::fmt::Write for PanicWriter {
+        fn write_str(&mut self, text: &str) -> core::fmt::Result {
+            for byte in text.bytes() {
+                if byte == b'\n' {
+                    self.x = 24;
+                    self.y += 20;
+                    continue;
+                }
+                if self.x + 12 > self.fb.width {
+                    self.x = 24;
+                    self.y += 20;
+                }
+                if self.y + 16 > self.fb.height { break; }
+                draw_glyph(self.fb, self.x, self.y, byte, self.fg, self.bg, 2);
+                self.x += 12;
+            }
+            Ok(())
+        }
+    }
+
+    let mut writer = PanicWriter { fb, x: 24, y: 24, fg: white, bg: dark_red };
+    let _ = writer.write_str("VOIDX VNU - KERNEL PANIC");
+    writer.y += 28;
+    writer.x = 24;
+    let _ = writer.write_str("PANIC CODE: VNU-0001");
+    writer.y += 24;
+    writer.x = 24;
+    let _ = writer.write_str("THE KERNEL HAS HALTED.");
+    writer.y += 32;
+    writer.x = 24;
+    let _ = writer.write_str("DIAGNOSTIC INFORMATION:");
+    writer.y += 20;
+    writer.x = 24;
+    let _ = write!(&mut writer, "{}", info);
+
+    loop { core::hint::spin_loop(); }
 }
 
 fn glyph(c: u8) -> [u8; 7] {
